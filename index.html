@@ -59,16 +59,16 @@ section>img{display:block;margin:12px auto}
 <a class="btn" href="#shop">Shop all</a><a class="btn" href="#custom">Custom order</a>
 <h2>Vault Reward</h2><p>Order 2: 10% off · Order 3: 15% off<br>Order 4: 20% off · Order 5: 25% off</p></section>
 <section data-page="shop" hidden><h2>Shop</h2><p class="mut" id="where"></p><div class="grid" id="items"></div><p id="none" hidden>No figures found.</p></section>
-<section data-page="custom" hidden><h1>Choose your own design</h1><p class="mut">Cash on delivery.</p><form class="card" id="qt" name="quote" method="post" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="bot-field">
-<input type="hidden" name="form-name" value="quote"><p hidden><label>Leave empty<input name="bot-field"></label></p>
-<label>Name<input name="name" required></label><label>Phone or WhatsApp<input name="phone" required type="tel"></label>
+<section data-page="custom" hidden><h1>Choose your own design</h1><p class="mut">Cash on delivery.</p><form class="card" id="qt" name="quote" method="post">
+<p hidden><label>Leave empty<input name="bot-field"></label></p>
+<label>Name<input name="name" required></label><label>Phone or WhatsApp<input name="phone" required type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX"></label>
 <label>Describe your figure<textarea name="details" rows="4" required></textarea></label>
-<label>Reference photo<input name="photo" type="file" accept="image/*"></label>
+<p class="mut">Want to share a reference photo? Send it to us on Instagram: <a href="https://instagram.com/minivault.eg" target="_blank" rel="noopener">@minivault.eg</a></p>
 <button>Request a quote</button><p role="status"></p></form></section>
 <section data-page="cart" hidden><h2>Cart and checkout</h2><div class="card"><div id="lines"></div>
-<form id="ord" name="order" method="post" data-netlify="true" netlify-honeypot="bot-field">
-<input type="hidden" name="form-name" value="order"><input type="hidden" name="items"><input type="hidden" name="total"><input type="hidden" name="order_id"><p hidden><label>Leave empty<input name="bot-field"></label></p>
-<label>Name<input name="name" required></label><label>Phone number<input name="phone" required type="tel"></label><label>Email address<input name="email" required type="email" autocomplete="email"></label><label>Delivery address<textarea name="address" required></textarea></label>
+<form id="ord" name="order" method="post">
+<p hidden><label>Leave empty<input name="bot-field"></label></p>
+<label>Name<input name="name" required></label><label>Phone number<input name="phone" required type="tel" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX"></label><label>Email address<input name="email" required type="email" autocomplete="email"></label><label>Delivery address<textarea name="address" required maxlength="1000"></textarea></label>
 <p>Payment: <b>cash on delivery</b></p>
 <p>Delivery within <b>3-5 business days</b></p>
 <p class="mut" id="hint"></p>
@@ -125,7 +125,10 @@ const gs=document.createElement("script");gs.async=true;gs.src="https://www.goog
 const ev=(n,p)=>{try{gtag("event",n,p)}catch(x){}};
 const it=(i,q)=>({item_id:String(i),item_name:P[i][0],item_category:P[i][2],price:P[i][1],quantity:q||1});
 function pv(p,c){ev("page_view",{page_title:p==="item"?P[+c][0]:p,page_location:location.href,page_path:"/"+location.hash});if(p==="item")ev("view_item",{currency:"EGP",value:P[+c][1],items:[it(+c)]});if(p==="cart"){const l=[];C.forEach((q,i)=>{if(q)l.push(it(i,q))});if(l.length)ev("begin_checkout",{currency:"EGP",value:sum,items:l})}}
-const NET=(f,extra)=>{const fd=new FormData(f);fd.set("form-name",f.getAttribute("name"));for(const k in extra)fd.set(k,extra[k]);const body=f.querySelector("input[type=file]")?fd:new URLSearchParams(fd);return fetch("/",{method:"POST",body}).then(r=>r.ok).catch(()=>false)};
+const VER="v5";const errTxt=e=>[e.code,e.message,e.details,e.hint].filter(Boolean).join(" | ");
+const okEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v),okPhone=v=>/^01\d{9}$/.test(v);
+const reason=m=>/phone/i.test(m)?"your phone number isn't correct":/email/i.test(m)?"your email address isn't correct":/address/i.test(m)?"your delivery address is too short":"";
+const MAIL=(subject,fields)=>fetch("https://api.web3forms.com/submit",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(Object.assign({access_key:"7beb2957-7ded-4755-b1bc-10ccdc19cc54",subject,from_name:"MiniVault website"},fields))}).then(r=>r.json()).then(j=>!!j.success).catch(()=>false);
 const nm=u=>(u.user_metadata&&u.user_metadata.name)||u.email;
 function setMode(m){mode=m;$("tl").className=m==="in"?"on":"";$("ts").className=m==="up"?"on":"";$("nm").hidden=m!=="up";$("ab").textContent=m==="up"?"Create account":"Log in";$("ap").autocomplete=m==="up"?"new-password":"current-password";$("as").textContent=""}
 $("tl").onclick=()=>setMode("in");$("ts").onclick=()=>setMode("up");
@@ -146,26 +149,31 @@ $("vd").innerHTML=[1,2,3,4,5].map(o=>`<span class="${o<=n?"on":o===n+1?"next":""
 const oh=$("oh");oh.textContent="";if(!rows.length){const p=document.createElement("p");p.className="mut";p.textContent="No orders yet.";oh.append(p)}
 rows.forEach(o=>{const p=document.createElement("p");p.textContent=new Date(o.created_at).toLocaleDateString()+" · "+o.total+" EGP · "+o.status.charAt(0).toUpperCase()+o.status.slice(1)+" · "+(o.items||[]).map(i=>i.name+" × "+i.qty).join(", ");oh.append(p)})}
 $("ord").onsubmit=async e=>{e.preventDefault();const f=e.target,s=f.querySelector("[role=status]"),b=f.querySelector("button");
+if(f.querySelector("[name=bot-field]").value)return;
 const items=[];C.forEach((c,i)=>{if(c)items.push({name:P[i][0],price:P[i][1],qty:c})});
 if(!items.length){s.textContent="Your cart is empty.";return}
 if(sum<200){s.textContent="Your order is below the 200 EGP minimum.";return}
 const q=v=>f.querySelector("[name="+v+"]").value.trim();
+if(!okEmail(q("email"))){s.textContent="Sorry, your order was not placed: your email address isn't correct. Please check it and try again.";return}
+if(!okPhone(q("phone"))){s.textContent="Sorry, your order was not placed: your phone number isn't correct. It must be exactly 11 digits starting with 01, with no spaces or symbols.";return}
+if(q("address").length<3){s.textContent="Sorry, your order was not placed: your delivery address is too short. Please add more detail.";return}
 const r=user?rate(delivered):0,mx=Math.max(...items.map(i=>i.price)),disc=Math.round(mx*r/100),total=sum-disc+75;
 const id=window.crypto&&crypto.randomUUID?crypto.randomUUID():null;
 const row={user_id:user?user.id:null,name:q("name"),phone:q("phone"),email:q("email"),address:q("address"),items,subtotal:sum,discount:disc,delivery:75,total,status:"new"};if(id)row.id=id;
-b.disabled=true;s.textContent="Placing your order...";let ok=false;
-if(SB){const {error}=await SB.from("orders").insert(row);ok=!error;if(error)console.error(error)}
-const sent=await NET(f,{items:items.map(i=>i.name+" x"+i.qty+" ("+i.price+" EGP)").join("; "),total:total+" EGP (subtotal "+sum+", discount "+disc+", delivery 75)",order_id:id||""});
+b.disabled=true;s.textContent="Placing your order...";let ok=false,why="";
+if(SB){const {error}=await SB.from("orders").insert(row);ok=!error;if(error){console.error("order error",JSON.stringify(error));why=errTxt(error)}}else why="accounts service not loaded";
+const sent=await MAIL("New MiniVault order"+(id?" "+id.slice(0,8).toUpperCase():""),{name:q("name"),email:q("email"),phone:q("phone"),address:q("address"),items:items.map(i=>i.name+" x"+i.qty+" ("+i.price+" EGP)").join("; "),total:total+" EGP (subtotal "+sum+", discount "+disc+", delivery 75). Cash on delivery.",order_id:id||"",account:user?user.email:"guest"});
 b.disabled=false;
 if(ok||sent){ev("purchase",{transaction_id:id||String(Date.now()),currency:"EGP",value:total,shipping:75,items:items.map(i=>({item_name:i.name,price:i.price,quantity:i.qty}))});C.fill(0);f.reset();draw();prefill();s.textContent="Thank you! Your order"+(id?" ("+id.slice(0,8).toUpperCase()+")":"")+" was placed. Payment is cash on delivery and delivery takes 3-5 business days. We will contact you to confirm.";if(user)refresh()}
-else s.textContent="Sorry, we could not place your order. Please try again, or contact us on Instagram."};
-$("qt").onsubmit=async e=>{e.preventDefault();const f=e.target,s=f.querySelector("[role=status]"),b=f.querySelector("button");const q=v=>f.querySelector("[name="+v+"]").value.trim();
-b.disabled=true;s.textContent="Sending...";let ok=false;
-if(SB){const {error}=await SB.from("quotes").insert({user_id:user?user.id:null,name:q("name"),phone:q("phone"),details:q("details")});ok=!error;if(error)console.error(error)}
-const sent=await NET(f,{});b.disabled=false;
-if(ok||sent){ev("generate_lead",{currency:"EGP"});s.textContent="";f.reset();$("pop").hidden=false;$("popx").focus()}else s.textContent="Sorry, we could not send your request. Please try again, or contact us on Instagram."};
+else s.textContent="Sorry, your order was not placed"+(reason(why)?": "+reason(why)+". Please check it and try again.":". Please try again, or contact us on Instagram."+(why?" ("+why+")":"")+" ["+VER+"]")};
+$("qt").onsubmit=async e=>{e.preventDefault();const f=e.target,s=f.querySelector("[role=status]"),b=f.querySelector("button");if(f.querySelector("[name=bot-field]").value)return;const q=v=>f.querySelector("[name="+v+"]").value.trim();
+if(!okPhone(q("phone"))){s.textContent="Sorry, your request was not sent: your phone number isn't correct. It must be exactly 11 digits starting with 01, with no spaces or symbols.";return}
+b.disabled=true;s.textContent="Sending...";let ok=false,why="";
+if(SB){const {error}=await SB.from("quotes").insert({user_id:user?user.id:null,name:q("name"),phone:q("phone"),details:q("details")});ok=!error;if(error){console.error("quote error",JSON.stringify(error));why=errTxt(error)}}else why="accounts service not loaded";
+const sent=await MAIL("New custom design request",{name:q("name"),phone:q("phone"),details:q("details"),account:user?user.email:"guest"});b.disabled=false;
+if(ok||sent){ev("generate_lead",{currency:"EGP"});s.textContent="";f.reset();$("pop").hidden=false;$("popx").focus()}else s.textContent="Sorry, your request was not sent"+(reason(why)?": "+reason(why)+". Please check it and try again.":". Please try again, or contact us on Instagram."+(why?" ("+why+")":"")+" ["+VER+"]")};
 const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";sc.async=true;
-sc.onload=()=>{try{SB=window.supabase.createClient(SBU,SBK);SB.auth.onAuthStateChange((ev,ss)=>{user=ss?ss.user:null;setTimeout(refresh,0)})}catch(x){console.error(x)}};
+sc.onload=()=>{try{SB=window.supabase.createClient(SBU,SBK,{global:{fetch:(u,o)=>{o=Object.assign({},o);const hd={};try{new Headers(o.headers).forEach((v,k)=>{hd[k]=v})}catch(x){}o.headers=hd;delete o.signal;return fetch(String(u),o)}}});SB.auth.onAuthStateChange((ev,ss)=>{user=ss?ss.user:null;setTimeout(refresh,0)})}catch(x){console.error(x)}};
 document.head.append(sc);
 addEventListener("hashchange",route);route();
 </script></body></html>
